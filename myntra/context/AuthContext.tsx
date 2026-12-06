@@ -52,7 +52,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const login = async (email: string, password: string) => {
     try {
       const res = await axios.post(
-        "http://localhost:5000/user/login",
+        "https://myntra-clone-z6o1.onrender.com/user/login",
         {
           email: email.trim().toLowerCase(),
           password,
@@ -88,7 +88,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   ) => {
     try {
       const res = await axios.post(
-        "http://localhost:5000/user/signup",
+        "https://myntra-clone-z6o1.onrender.com/user/signup",
         {
           fullName: fullName.trim(),
           email: email.trim().toLowerCase(),

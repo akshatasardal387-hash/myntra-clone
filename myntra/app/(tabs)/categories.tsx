@@ -29,7 +29,7 @@ export default function TabTwoScreen() {
       try {
         setIsLoading(true);
 
-        const cat = await axios.get("http://localhost:5000/category");
+        const cat = await axios.get("https://myntra-clone-z6o1.onrender.com/category");
 
         console.log("Categories Data:", cat.data);
 

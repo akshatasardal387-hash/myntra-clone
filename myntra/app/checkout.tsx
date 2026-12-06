@@ -68,7 +68,7 @@ export default function Checkout() {
       setLoading(true);
 
       const response = await axios.post(
-        `http://localhost:5000/Order/create/${user._id}`,
+       `https://myntra-clone-z6o1.onrender.com/Order/create/${user._id}`,
         {
           shippingAddress,
           paymentMethod: "Cash on Delivery",

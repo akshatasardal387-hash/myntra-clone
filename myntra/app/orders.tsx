@@ -43,7 +43,7 @@ export default function Orders() {
         setIsLoading(true);
 
         const response = await axios.get(
-          `http://localhost:5000/Order/user/${user._id}`
+          `https://myntra-clone-z6o1.onrender.com/Order/user/${user._id}`
         );
 
         if (isMounted) {

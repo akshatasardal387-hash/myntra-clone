@@ -15,7 +15,7 @@ import React, { useEffect, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import axios from "axios";
 
-const API_URL = "http://localhost:5000";
+const API_URL = "https://myntra-clone-z6o1.onrender.com";
 
 export default function Bag() {
   const router = useRouter();
