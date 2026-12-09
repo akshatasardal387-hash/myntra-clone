@@ -4,8 +4,11 @@ import {
   getUserData,
   saveUserData,
   clearUserData,
+  getGuestSessionId,
 } from "@/utils/storage";
 import axios from "axios";
+
+const API_URL = "https://myntra-clone-z6o1.onrender.com";
 
 type AuthContextType = {
   isAuthenticated: boolean;
@@ -25,6 +28,22 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     name: string;
     email: string;
   } | null>(null);
+
+  // Merge guest history into logged-in user's account
+  const mergeGuestHistory = async (userId: string) => {
+    try {
+      const sessionId = await getGuestSessionId();
+
+      const response = await axios.post(`${API_URL}/activity/merge`, {
+        userId,
+        sessionId,
+      });
+
+      console.log("Guest history merge:", response.data.message);
+    } catch (error) {
+      console.error("Guest history merge error:", error);
+    }
+  };
 
   useEffect(() => {
     const loadUser = async () => {
@@ -51,13 +70,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   // LOGIN FUNCTION
   const login = async (email: string, password: string) => {
     try {
-      const res = await axios.post(
-        "https://myntra-clone-z6o1.onrender.com/user/login",
-        {
-          email: email.trim().toLowerCase(),
-          password,
-        }
-      );
+      const res = await axios.post(`${API_URL}/user/login`, {
+        email: email.trim().toLowerCase(),
+        password,
+      });
 
       const data = res.data.user;
 
@@ -71,6 +87,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         });
 
         setIsAuthenticated(true);
+
+        await mergeGuestHistory(data._id);
       } else {
         throw new Error("Invalid user data received");
       }
@@ -87,14 +105,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     password: string
   ) => {
     try {
-      const res = await axios.post(
-        "https://myntra-clone-z6o1.onrender.com/user/signup",
-        {
-          fullName: fullName.trim(),
-          email: email.trim().toLowerCase(),
-          password,
-        }
-      );
+      const res = await axios.post(`${API_URL}/user/signup`, {
+        fullName: fullName.trim(),
+        email: email.trim().toLowerCase(),
+        password,
+      });
 
       const data = res.data.user;
 
@@ -108,6 +123,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         });
 
         setIsAuthenticated(true);
+
+        await mergeGuestHistory(data._id);
       } else {
         throw new Error("Invalid user data received");
       }

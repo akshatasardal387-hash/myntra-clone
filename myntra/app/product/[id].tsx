@@ -1,3 +1,4 @@
+
 import { useState, useEffect, useRef } from "react";
 import {
   View,
@@ -14,106 +15,118 @@ import { Heart, ShoppingBag } from "lucide-react-native";
 import React from "react";
 import { useAuth } from "@/context/AuthContext";
 import axios from "axios";
+import { getGuestSessionId } from "@/utils/storage";
 
-// Mock product data - in a real app, this would come from an API
-// const products = {
-//   "1": {
-//     id: 1,
-//     name: "Casual White T-Shirt",
-//     brand: "Roadster",
-//     price: 499,
-//     discount: "60% OFF",
-//     description:
-//       "Classic white t-shirt made from premium cotton. Perfect for everyday wear with a comfortable regular fit.",
-//     sizes: ["S", "M", "L", "XL"],
-//     images: [
-//       "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=500&auto=format&fit=crop",
-//       "https://images.unsplash.com/photo-1562157873-818bc0726f68?w=500&auto=format&fit=crop",
-//       "https://images.unsplash.com/photo-1583743814966-8936f5b7be1a?w=500&auto=format&fit=crop",
-//     ],
-//   },
-//   "2": {
-//     id: 2,
-//     name: "Denim Jacket",
-//     brand: "Levis",
-//     price: 2499,
-//     discount: "40% OFF",
-//     description:
-//       "Classic denim jacket with a modern twist. Features premium quality denim and comfortable fit.",
-//     sizes: ["S", "M", "L", "XL"],
-//     images: [
-//       "https://images.unsplash.com/photo-1523205771623-e0faa4d2813d?w=500&auto=format&fit=crop",
-//       "https://images.unsplash.com/photo-1542272604-787c3835535d?w=500&auto=format&fit=crop",
-//       "https://images.unsplash.com/photo-1601933973783-43cf8a7d4c5f?w=500&auto=format&fit=crop",
-//     ],
-//   },
-//   "3": {
-//     id: 3,
-//     name: "Summer Dress",
-//     brand: "ONLY",
-//     price: 1299,
-//     discount: "50% OFF",
-//     description:
-//       "Flowy summer dress perfect for warm weather. Made from lightweight fabric with a flattering cut.",
-//     sizes: ["XS", "S", "M", "L"],
-//     images: [
-//       "https://images.unsplash.com/photo-1515372039744-b8f02a3ae446?w=500&auto=format&fit=crop",
-//       "https://images.unsplash.com/photo-1623609163859-ca93c959b98a?w=500&auto=format&fit=crop",
-//       "https://images.unsplash.com/photo-1595777457583-95e059d581b8?w=500&auto=format&fit=crop",
-//     ],
-//   },
-//   "4": {
-//     id: 4,
-//     name: "Classic Sneakers",
-//     brand: "Nike",
-//     price: 3499,
-//     discount: "30% OFF",
-//     description:
-//       "Versatile sneakers that combine style and comfort. Perfect for both casual wear and light exercise.",
-//     sizes: ["UK6", "UK7", "UK8", "UK9", "UK10"],
-//     images: [
-//       "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=500&auto=format&fit=crop",
-//       "https://images.unsplash.com/photo-1607522370275-f14206abe5d3?w=500&auto=format&fit=crop",
-//       "https://images.unsplash.com/photo-1595950653106-6c9ebd614d3a?w=500&auto=format&fit=crop",
-//     ],
-//   },
-// };
+const API_URL = "https://myntra-clone-z6o1.onrender.com";
 
 export default function ProductDetails() {
   const { id } = useLocalSearchParams();
+  const productId = Array.isArray(id) ? id[0] : id;
+
   const router = useRouter();
   const { width } = useWindowDimensions();
+
   const [selectedSize, setSelectedSize] = useState("");
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [loading, setLoading] = useState(false);
+
   const scrollViewRef = useRef<ScrollView>(null);
-  const autoScrollTimer = useRef<NodeJS.Timeout>();
+  const autoScrollTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+
   const { user } = useAuth();
+
   const [product, setproduct] = useState<any>(null);
   const [iswishlist, setiswishlist] = useState(false);
+
+  // Fetch product details
   useEffect(() => {
-    // Simulate loading time
+    let isMounted = true;
 
     const fetchproduct = async () => {
       try {
         setIsLoading(true);
-        const product = await axios.get(
-          `https://myntra-clone-z6o1.onrender.com/product/${id}`
+
+        const response = await axios.get(
+          `${API_URL}/product/${productId}`
         );
-        setproduct(product.data);
+
+        if (isMounted) {
+          setproduct(response.data);
+        }
       } catch (error) {
-        console.log(error);
-        setIsLoading(false);
+        console.log("Product fetch error:", error);
+        if (isMounted) {
+          setproduct(null);
+        }
       } finally {
-        setIsLoading(false);
+        if (isMounted) {
+          setIsLoading(false);
+        }
       }
     };
-    fetchproduct();
-  }, []);
 
+    if (productId) {
+      fetchproduct();
+    }
+
+    return () => {
+      isMounted = false;
+    };
+  }, [productId]);
+
+  // Track recently viewed product
   useEffect(() => {
-    // Start auto-scroll
+    let cancelled = false;
+
+    const trackProductView = async () => {
+      if (!productId) return;
+
+      try {
+        let activityData: {
+          productId: string;
+          userId?: string;
+          sessionId?: string;
+        };
+
+        if (user?._id) {
+          activityData = {
+            userId: user._id,
+            productId,
+          };
+        } else {
+          const sessionId = await getGuestSessionId();
+
+          if (cancelled) return;
+
+          activityData = {
+            sessionId,
+            productId,
+          };
+        }
+
+        if (cancelled) return;
+
+        await axios.post(
+          `${API_URL}/activity/view`,
+          activityData
+        );
+
+        console.log("Recently viewed product tracked:", productId);
+      } catch (error) {
+        console.log("Product activity tracking error:", error);
+      }
+    };
+
+    trackProductView();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [productId, user?._id]);
+
+  // Auto-scroll cleanup
+  useEffect(() => {
     startAutoScroll();
 
     return () => {
@@ -124,25 +137,26 @@ export default function ProductDetails() {
   }, []);
 
   const startAutoScroll = () => {
+    if (autoScrollTimer.current) {
+      clearInterval(autoScrollTimer.current);
+    }
+
     autoScrollTimer.current = setInterval(() => {
-      if (product && scrollViewRef.current) {
-        const nextIndex = (currentImageIndex + 1) % product.images.length;
+      if (product && scrollViewRef.current && product.images?.length) {
+        const nextIndex =
+          (currentImageIndex + 1) % product.images.length;
+
         scrollViewRef.current.scrollTo({
           x: nextIndex * width,
           animated: true,
         });
+
         setCurrentImageIndex(nextIndex);
       }
     }, 3000);
   };
 
-  if (!product) {
-    return (
-      <View style={styles.container}>
-        <Text>Product not found</Text>
-      </View>
-    );
-  }
+  // Add product to wishlist
   const handleAddwishlist = async () => {
     if (!user) {
       router.push("/login");
@@ -150,16 +164,19 @@ export default function ProductDetails() {
     }
 
     try {
-      await axios.post(`https://myntra-clone-z6o1.onrender.com/wishlist`,   {
+      await axios.post(`${API_URL}/wishlist`, {
         userId: user._id,
-        productId: id,
+        productId,
       });
+
       setiswishlist(true);
       router.push("/wishlist");
     } catch (error) {
-      console.log(error);
+      console.log("Wishlist error:", error);
     }
   };
+
+  // Add product to bag
   const handleAddToBag = async () => {
     if (!user) {
       router.push("/login");
@@ -167,33 +184,35 @@ export default function ProductDetails() {
     }
 
     if (!selectedSize) {
-      // In a real app, show a proper error message
       alert("Please select a size");
       return;
     }
+
     try {
       setLoading(true);
-      await axios.post(`https://myntra-clone-z6o1.onrender.com/bag`,  {
+
+      await axios.post(`${API_URL}/bag`, {
         userId: user._id,
-        productId: id,
+        productId,
         size: selectedSize,
         quantity: 1,
       });
+
       router.push("/bag");
     } catch (error) {
-      console.log(error);
+      console.log("Add to bag error:", error);
     } finally {
       setLoading(false);
     }
-    // In a real app, this would add the item to the cart in your state management solution
   };
 
+  // Handle manual image scrolling
   const handleScroll = (event: any) => {
     const contentOffset = event.nativeEvent.contentOffset;
     const imageIndex = Math.round(contentOffset.x / width);
+
     setCurrentImageIndex(imageIndex);
 
-    // Reset auto-scroll timer when user manually scrolls
     if (autoScrollTimer.current) {
       clearInterval(autoScrollTimer.current);
       startAutoScroll();
@@ -204,6 +223,14 @@ export default function ProductDetails() {
     return (
       <View style={styles.loaderContainer}>
         <ActivityIndicator size="large" color="#ff3f6c" />
+      </View>
+    );
+  }
+
+  if (!product) {
+    return (
+      <View style={styles.container}>
+        <Text>Product not found</Text>
       </View>
     );
   }
@@ -220,7 +247,7 @@ export default function ProductDetails() {
             onScroll={handleScroll}
             scrollEventThrottle={16}
           >
-            {product.images.map((image: any, index: any) => (
+            {product.images.map((image: any, index: number) => (
               <Image
                 key={index}
                 source={{ uri: image }}
@@ -229,13 +256,15 @@ export default function ProductDetails() {
               />
             ))}
           </ScrollView>
+
           <View style={styles.pagination}>
-            {product.images.map((_: any, index: any) => (
+            {product.images.map((_: any, index: number) => (
               <View
                 key={index}
                 style={[
                   styles.paginationDot,
-                  currentImageIndex === index && styles.paginationDotActive,
+                  currentImageIndex === index &&
+                    styles.paginationDotActive,
                 ]}
               />
             ))}
@@ -248,6 +277,7 @@ export default function ProductDetails() {
               <Text style={styles.brand}>{product.brand}</Text>
               <Text style={styles.name}>{product.name}</Text>
             </View>
+
             <TouchableOpacity
               style={styles.wishlistButton}
               onPress={handleAddwishlist}
@@ -265,10 +295,13 @@ export default function ProductDetails() {
             <Text style={styles.discount}>{product.discount}</Text>
           </View>
 
-          <Text style={styles.description}>{product.description}</Text>
+          <Text style={styles.description}>
+            {product.description}
+          </Text>
 
           <View style={styles.sizeSection}>
             <Text style={styles.sizeTitle}>Select Size</Text>
+
             <View style={styles.sizeGrid}>
               {product.sizes.map((size: any) => (
                 <TouchableOpacity
@@ -282,7 +315,8 @@ export default function ProductDetails() {
                   <Text
                     style={[
                       styles.sizeText,
-                      selectedSize === size && styles.selectedSizeText,
+                      selectedSize === size &&
+                        styles.selectedSizeText,
                     ]}
                   >
                     {size}

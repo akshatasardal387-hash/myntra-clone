@@ -2,6 +2,7 @@
 import { Platform } from "react-native";
 import * as SecureStore from "expo-secure-store";
 
+// Save logged-in user data
 export const saveUserData = async (
   _id: string,
   name: string,
@@ -19,6 +20,7 @@ export const saveUserData = async (
   await SecureStore.setItemAsync("userEmail", email);
 };
 
+// Get logged-in user data
 export const getUserData = async () => {
   if (Platform.OS === "web") {
     return {
@@ -35,6 +37,37 @@ export const getUserData = async () => {
   return { _id, name, email };
 };
 
+// Generate and save unique guest session ID
+export const getGuestSessionId = async (): Promise<string> => {
+  if (Platform.OS === "web") {
+    let sessionId = localStorage.getItem("guestSessionId");
+
+    if (!sessionId) {
+      sessionId = `guest-${Date.now()}-${Math.random()
+        .toString(36)
+        .substring(2, 10)}`;
+
+      localStorage.setItem("guestSessionId", sessionId);
+    }
+
+    return sessionId;
+  }
+
+  let sessionId = await SecureStore.getItemAsync("guestSessionId");
+
+  if (!sessionId) {
+    sessionId = `guest-${Date.now()}-${Math.random()
+      .toString(36)
+      .substring(2, 10)}`;
+
+    await SecureStore.setItemAsync("guestSessionId", sessionId);
+  }
+
+  return sessionId;
+};
+
+// Clear logged-in user data
+// Guest session ID is intentionally preserved
 export const clearUserData = async () => {
   if (Platform.OS === "web") {
     localStorage.removeItem("userid");
